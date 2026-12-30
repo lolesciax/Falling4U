@@ -1,0 +1,87 @@
+{
+  "filename": "fallingforyou.js",
+  "command": "node fallingforyou.js",
+  "instruction": "click or press any key to run",
+  "question": "Would you stay a little longer? [y/N]",
+  "yes": "Then let’s leave the light on awhile.",
+  "no": "Of course. I’m glad you were here.",
+  "cues": [
+    {
+      "at": 4.65,
+      "duration": 2.2,
+      "text": "import { quiet } from './midnight.js';"
+    },
+    {
+      "at": 7.05,
+      "duration": 1.38,
+      "text": "await quiet();"
+    },
+    {
+      "at": 9.25,
+      "duration": 2.08,
+      "text": "let courage = 0;"
+    },
+    {
+      "at": 12,
+      "duration": 2.85,
+      "text": "const drafts = ['hello', 'are you up?'];"
+    },
+    {
+      "at": 15.2,
+      "duration": 2.3,
+      "text": "drafts.length = 0;"
+    },
+    {
+      "at": 18.3,
+      "duration": 2.74,
+      "text": "const feeling = { spoken: false };",
+      "emphasis": [
+        "false"
+      ]
+    },
+    {
+      "at": 21.38,
+      "duration": 2.86,
+      "text": "const sayIt = async (you) => {"
+    },
+    {
+      "at": 24.6,
+      "duration": 1.95,
+      "text": "  await breathe();"
+    },
+    {
+      "at": 26.85,
+      "duration": 2.51,
+      "text": "  if (you.stay) {",
+      "emphasis": [
+        "stay"
+      ]
+    },
+    {
+      "at": 31.35,
+      "duration": 3.35,
+      "text": "    return 'the room feels warmer';",
+      "emphasis": [
+        "warmer"
+      ]
+    },
+    {
+      "at": 35.05,
+      "duration": 0.45,
+      "text": "  }"
+    },
+    {
+      "at": 35.82,
+      "duration": 0.4,
+      "text": "};"
+    },
+    {
+      "at": 37.45,
+      "duration": 3.08,
+      "text": "console.log(await sayIt(you));",
+      "emphasis": [
+        "sayIt"
+      ]
+    }
+  ]
+}

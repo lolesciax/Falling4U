@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#050506">
+    <link rel="icon" href="data:,">
+    <meta name="description" content="A short interactive film about finding the words to ask someone to stay.">
+    <title>fallingforyou</title>
+  </head>
+  <body>
+    <main id="experience" data-state="intro">
+      <div class="room" aria-hidden="true"></div>
+      <canvas id="hearts" aria-hidden="true"></canvas>
+      <div id="scene" class="scene" aria-hidden="true" inert>
+        <div class="editor-stage">
+          <div class="bezel">
+            <div class="screen">
+              <div class="editor-header">
+                <div class="editor-tab"><span class="file-mark">js</span><span id="filename">fallingforyou.js</span></div>
+                <span class="screen-indicator"></span>
+              </div>
+              <div class="code-window"><div id="code" class="code-sheet"></div></div>
+              <div class="editor-footer">
+                <span><i></i> draft</span><span id="line-status">Ln 01</span><span>JavaScript</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="desk">
+          <div id="keyboard" class="keyboard"></div>
+        </div>
+      </div>
+      <button type="button" id="launch" class="intro">
+        <span class="command"><span class="prompt">$</span> <span class="command-text">node fallingforyou.js</span><span class="cursor"></span></span>
+        <span class="instruction" id="instruction">click or press any key to run</span>
+      </button>
+      <section id="terminal" class="terminal" aria-label="Final prompt" hidden>
+        <p class="command"><span class="prompt">$</span> <span class="command-text">node fallingforyou.js</span></p>
+        <p class="question"><span class="prompt">?</span> <span id="question"></span><span id="question-cursor" class="cursor"></span></p>
+        <div id="choices" class="choices" role="group" aria-label="Would you stay a little longer?" hidden>
+          <button type="button" data-answer="yes"><kbd>y</kbd> Yes</button>
+          <button type="button" data-answer="no"><kbd>n</kbd> No</button>
+        </div>
+        <p id="reply" class="reply" hidden><span class="prompt">&gt;</span> <span id="reply-text"></span><span id="reply-cursor" class="cursor"></span></p>
+        <button type="button" id="replay" class="replay" hidden>↺ Replay</button>
+      </section>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <div id="transport" class="transport" hidden>
+        <button type="button" id="pause" aria-label="Pause" title="Pause"><span aria-hidden="true">Ⅱ</span></button>
+        <label class="sr-only" for="seek">Playback position</label>
+        <input type="range" id="seek" min="0" max="48" value="0" step="0.01" aria-valuetext="0:00 of 0:48">
+        <output id="time" class="time" for="seek" aria-hidden="true">0:00 / 0:48</output>
+        <button type="button" id="mute" aria-label="Mute" title="Mute" disabled><span aria-hidden="true">♪</span></button>
+        <button type="button" id="restart" aria-label="Restart" title="Restart"><span aria-hidden="true">↺</span></button>
+        <button type="button" id="fullscreen" aria-label="Fullscreen" title="Fullscreen"><span aria-hidden="true">⛶</span></button>
+        <details id="settings">
+          <summary aria-label="Playback options" title="Playback options">···</summary>
+          <div class="settings-menu">
+            <button type="button" id="load-audio">Open local audio…</button>
+            <button type="button" id="load-cues">Open cue sheet…</button>
+            <button type="button" id="recording" aria-pressed="false">Recording mode <kbd>R</kbd></button>
+          </div>
+        </details>
+      </div>
+      <input id="audio-file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden>
+      <input id="cue-file" type="file" accept="application/json,.json" hidden>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+      <p id="narration" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
