@@ -6,7 +6,7 @@ export const smooth = (value) => {
 }
 
 const shotFields = ['zoom', 'x', 'y', 'tilt', 'scene', 'keys', 'light', 'hearts', 'fringe', 'terminal']
-const shotRanges = { zoom: [0.7, 1.7], x: [-0.2, 0.2], y: [-0.2, 0.2], tilt: [-8, 8] }
+const shotRanges = { zoom: [0.7, 2], x: [-0.2, 0.2], y: [-0.2, 0.2], tilt: [-8, 8] }
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 export const characters = (text) => Array.from(segmenter.segment(text), ({ segment }) => segment)
 
@@ -47,6 +47,9 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
   const finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max
   if (!finite(duration, 4, 3600) || !finite(audio.offset, 0, 86400) || !finite(audio.duration, 0.1, 3600)) {
     throw new Error('Check the film duration and audio offset or duration.')
+  }
+  if (!['full', 'excerpt'].includes(audio.mode)) {
+    throw new Error('Choose full or excerpt as the soundtrack mode.')
   }
   if (![audio.fadeIn, audio.fadeOut].every((fade) => fade === undefined || finite(fade, 0, 30))) {
     throw new Error('Audio fades must be between 0 and 30 seconds.')

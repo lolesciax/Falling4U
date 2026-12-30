@@ -46,10 +46,11 @@ test('camera interpolation hits the cues and is reversible when seeking', () => 
   const atStart = sampleShot(timeline.shots, 0, frame)
   assert.equal(atStart.scene, 0)
   const midpoint = (timeline.shots[3].at + timeline.shots[4].at) / 2
+  const zoom = (timeline.shots[3].zoom + timeline.shots[4].zoom) / 2
   const mid = sampleShot(timeline.shots, midpoint, frame)
-  assert.equal(mid.zoom, 1.215)
+  assert.ok(Math.abs(mid.zoom - zoom) < Number.EPSILON * 2)
   assert.equal(sampleShot(timeline.shots, 48, frame).terminal, 1)
-  assert.equal(sampleShot(timeline.shots, midpoint, frame).zoom, 1.215)
+  assert.ok(Math.abs(sampleShot(timeline.shots, midpoint, frame).zoom - zoom) < Number.EPSILON * 2)
 })
 
 test('the soundtrack segment and bass reveal stay aligned', () => {

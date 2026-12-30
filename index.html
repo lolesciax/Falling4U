@@ -11,22 +11,14 @@
   <body>
     <main id="experience" data-state="intro">
       <div class="room" aria-hidden="true"></div>
+      <div class="room-light" aria-hidden="true"></div>
       <canvas id="hearts" aria-hidden="true"></canvas>
       <div id="scene" class="scene" aria-hidden="true" inert>
         <div class="editor-stage">
-          <div class="bezel">
-            <div class="screen">
-              <div class="editor-header">
-                <div class="editor-tab"><span class="file-mark">js</span><span id="filename">fallingforyou.js</span></div>
-                <span class="screen-indicator"></span>
-              </div>
-              <div class="code-window"><div id="code" class="code-sheet"></div></div>
-              <div class="editor-footer">
-                <span><i></i> draft</span><span id="line-status">Ln 01</span><span>JavaScript</span>
-              </div>
-            </div>
-          </div>
+          <div id="code" class="code-sheet"></div>
         </div>
+        <span id="filename" class="editor-filename">fallingforyou.js</span>
+        <span id="line-status" class="sr-only">Ln 01</span>
         <div class="desk">
           <div id="keyboard" class="keyboard"></div>
         </div>
@@ -58,7 +50,8 @@
         <details id="settings">
           <summary aria-label="Playback options" title="Playback options">···</summary>
           <div class="settings-menu">
-            <button type="button" id="load-audio">Open local audio…</button>
+            <button type="button" id="load-audio">Open full recording…</button>
+            <button type="button" id="load-excerpt">Open trimmed excerpt…</button>
             <button type="button" id="load-cues">Open cue sheet…</button>
             <button type="button" id="recording" aria-pressed="false">Recording mode <kbd>R</kbd></button>
           </div>

@@ -28,25 +28,30 @@ export class Hearts {
     this.ratio = Math.min(window.devicePixelRatio || 1, 2)
     this.canvas.width = Math.round(width * this.ratio)
     this.canvas.height = Math.round(height * this.ratio)
+    this.lastTime = null
   }
 
   #make(at, next, burst = false) {
     const side = next() < 0.5 ? -1 : 1
     return {
       at,
-      x: 0.5 + side * (0.24 + next() * 0.23),
-      y: 0.77 + next() * 0.21,
-      drift: (next() - 0.5) * 0.17,
-      rise: 0.21 + next() * 0.33,
+      x: 0.5 + side * (0.10 + next() * 0.27),
+      y: 0.76 + next() * 0.17,
+      drift: (next() - 0.5) * 0.14,
+      rise: 0.32 + next() * 0.29,
       life: 3.9 + next() * 3.6,
-      size: (burst ? 2.7 : 1.45) + next() * 3.0,
-      opacity: (burst ? 0.32 : 0.20) + next() * 0.46,
+      size: (burst ? 2.9 : 1.45) + next() * 2.4,
+      opacity: (burst ? 0.47 : 0.23) + next() * 0.34,
       rotation: (next() - 0.5) * 1.3,
-      color: ['#dc88a5', '#f3b3c6', '#b986ab'][Math.floor(next() * 3)],
+      color: ['#dc91a5', '#f3b9bf', '#b48694'][Math.floor(next() * 3)],
     }
   }
 
   draw(time, answerTime, reduced) {
+    if (time === this.lastTime && answerTime === this.lastAnswer && reduced === this.lastReduced) return
+    this.lastTime = time
+    this.lastAnswer = answerTime
+    this.lastReduced = reduced
     const ctx = this.context
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
     ctx.clearRect(0, 0, this.width, this.height)
@@ -70,7 +75,7 @@ export class Hearts {
     ctx.globalAlpha = opacity * clamp(progress * 7) * clamp((1 - progress) * 2.4)
     ctx.fillStyle = color
     ctx.shadowColor = color
-    ctx.shadowBlur = 9
+    ctx.shadowBlur = 6
     ctx.fill(this.shape)
     ctx.restore()
   }

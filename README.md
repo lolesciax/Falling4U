@@ -22,9 +22,11 @@ The film respects the system’s reduced-motion setting. Completed statements an
 
 ## Add your audio
 
-Open **Playback options → Open local audio** to choose a file from your device. Run the film again after the file loads. The file stays in the browser for that session. To use a fixed local soundtrack, place your authorized copy at `public/audio/fallingforyou.mp3` and restart Vite or rebuild. You can name a different file using `timeline.audio.file`, with a path relative to `public/` such as `audio/my-track.ogg`. Files inside `public/audio/` are ignored by Git and copied into a production build.
+Under **Playback options**, choose **Open full recording** to use the configured offset, or **Open trimmed excerpt** to play from the start of the file. Once its duration and format are validated, run the film again to start playback. The file stays in the browser for that session.
 
-The default cues are timed to 0:36.63–1:24.63 of the supplied recording. The heart reveal lands at 1:08.14 as the bass comes in, and the terminal transition starts at 1:19.43. If you use a different recording or section, set `audio.offset` to the start time and retime the cues for that recording. `audio.duration` sets the length of the excerpt. Visual cues are measured from the start of that excerpt, so an offset of 12 and a cue at 5 puts the cue at 17 seconds in the file. `audio.fadeIn` and `audio.fadeOut` control the volume ramps in seconds. Playback of a shorter segment hands back to the silent clock so the finale can still finish.
+For a fixed local soundtrack, place your authorized copy at `public/audio/fallingforyou.mp3` and restart Vite or rebuild. Set `timeline.audio.mode` to `full` or `excerpt`. To use a different filename, set `timeline.audio.file` to a path relative to `public/`, such as `audio/my-track.ogg`. Files inside `public/audio/` are ignored by Git and copied into a production build.
+
+The default cues are timed to 0:36.63–1:24.63 of the supplied recording. The heart reveal lands at 1:08.14 as the bass comes in, and the terminal transition starts at 1:19.43. If you use a different recording or section, set `audio.offset` to the start time in full mode and retime the cues for that recording. `audio.duration` sets the required segment length. Visual cues are measured from the start of the segment, so an offset of 12 and a cue at 5 puts the cue at 17 seconds in the file. `audio.fadeIn` and `audio.fadeOut` control the volume ramps in seconds. If you configure an audio segment shorter than the film, the visual clock continues silently from that segment’s endpoint.
 
 ## Set the words and timings
 
@@ -52,9 +54,16 @@ Each cue types one display line. Supply indentation as leading spaces. The `emph
 ## Architecture
 
 - `src/engine/timeline.js` validates cue sheets, compiles the character events, and samples typing and camera states at any timestamp.
-- `src/engine/playback.js` uses the media element’s playhead when audio is active and a monotonic clock in silence.
+- `src/engine/playback.js` validates the selected audio segment, follows the media element’s playhead during playback, and uses a monotonic clock in silence.
 - `src/components/` contains the fictional editor and virtual keyboard. Both derive their visuals from the same character events.
-- `src/engine/camera.js` frames the editor with CSS transforms. `particles.js` draws timestamped hearts on a single canvas.
+- `src/engine/camera.js` uses measured caret and line positions to frame the editor with CSS transforms. `particles.js` draws timestamped hearts on a single canvas above the scene.
 - `src/main.js` coordinates rendering, controls, and the interactive finale in one animation loop.
 
 JetBrains Mono is distributed through Fontsource under the SIL Open Font License.
+
+## Browser checks
+
+    npx playwright install chromium
+    npm run test:browser
+
+The suite writes its screenshots to `output/playwright/revision/`. It checks all eight capture times at three viewport sizes and tests the film controls and both soundtrack modes. The local MP3 check runs when the authorized file is present.

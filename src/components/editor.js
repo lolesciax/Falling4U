@@ -1,4 +1,4 @@
-import { clamp, mix } from '../engine/timeline.js'
+import { characters } from '../engine/timeline.js'
 
 const tokenPattern = /(\/\/.*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\x60(?:\\.|[^\x60\\])*\x60|\b\d+(?:\.\d+)?\b|[\p{ID_Start}_$][\p{ID_Continue}$]*|[^\s])/gu
 const keywords = new Set('import from const let var async await if else return function new throw export'.split(' '))
@@ -39,34 +39,36 @@ function spans(text, emphasis = []) {
 export class CodeEditor {
   constructor(sheet, status) {
     this.sheet = sheet
-    this.window = sheet.parentElement
     this.status = status
     this.cursor = document.createElement('span')
     this.cursor.className = 'code-cursor cursor'
+    this.metric = document.createElement('span')
+    this.metric.className = 'code-metric'
+    this.metric.textContent = '00000000000000000000'
   }
 
   load(lines) {
     this.line = -2
     this.length = -1
-    this.vertical = 0
-    this.target = 0
-    this.track = 0
+    this.dirty = true
+    this.frame = null
     this.status.textContent = 'Ln 01'
-    const count = Math.max(12, lines.length + 3)
-    this.rows = Array.from({ length: count }, (_, index) => {
+    this.rows = lines.map((line, index) => {
       const row = document.createElement('div')
       row.className = 'code-row'
+      const length = characters(line.text).length
+      row.toggleAttribute('data-single-line', length <= 42)
       const number = document.createElement('span')
       number.className = 'line-no'
       number.textContent = String(index + 1).padStart(2, '0')
       const content = document.createElement('span')
       content.className = 'line-text'
-      const pieces = spans(lines[index]?.text ?? '', lines[index]?.emphasis)
+      const pieces = spans(line.text, line.emphasis)
       content.append(...pieces.map((piece) => piece.node))
       row.append(number, content)
-      return { row, content, pieces }
+      return { row, content, pieces, length }
     })
-    this.sheet.replaceChildren(...this.rows.map(({ row }) => row))
+    this.sheet.replaceChildren(this.metric, ...this.rows.map(({ row }) => row))
   }
 
   #reveal(index, length) {
@@ -76,16 +78,29 @@ export class CodeEditor {
     }
   }
 
-  #measure() {
-    const { row, content } = this.rows[Math.max(0, this.line)]
-    const focus = row.offsetTop + this.cursor.offsetTop + this.cursor.offsetHeight / 2
-    const middle = this.window.clientHeight * 0.39
-    this.target = Math.min(0, middle - focus)
-    this.track = clamp(this.cursor.offsetLeft / Math.max(1, content.clientWidth), 0, 1)
+  readFrame(resized) {
+    if (this.line === -2 || (!resized && !this.dirty)) return this.frame
+    const { row, content, length } = this.rows[Math.max(0, this.line)]
+    const advance = this.metric.offsetWidth / this.metric.textContent.length
+    const start = content.offsetLeft
+    const caretLeft = start + this.cursor.offsetLeft
+    const caretWidth = this.cursor.offsetWidth
+    const width = (length + 1) * advance
+    this.frame = {
+      start,
+      end: caretLeft + caretWidth,
+      cursorX: caretLeft + caretWidth / 2,
+      cursorY: row.offsetTop + content.offsetTop + this.cursor.offsetTop + this.cursor.offsetHeight / 2,
+      fitWidth: row.hasAttribute('data-single-line') ? width : Math.min(width, content.clientWidth + caretWidth),
+      previousWidth: ((this.rows[this.line - 1]?.length ?? 0) + 1) * advance,
+    }
+    this.dirty = false
+    return this.frame
   }
 
-  draw({ line, length }, blend, reset, resize) {
+  draw({ line, length }) {
     const lineChanged = this.line !== line
+    if (!lineChanged && this.length === length) return false
     if (lineChanged) {
       for (let index = 0; index < this.rows.length; index++) {
         const { row } = this.rows[index]
@@ -97,12 +112,10 @@ export class CodeEditor {
       this.rows[Math.max(0, line)].content.append(this.cursor)
       this.status.textContent = 'Ln ' + String(Math.max(0, line) + 1).padStart(2, '0')
     }
-    const needsLayout = lineChanged || this.length !== length || resize
-    if (line >= 0 && (lineChanged || this.length !== length)) this.#reveal(line, length)
+    if (line >= 0) this.#reveal(line, length)
     this.line = line
     this.length = length
-    if (needsLayout) this.#measure()
-    this.vertical = reset ? this.target : mix(this.vertical, this.target, blend)
-    this.sheet.style.setProperty('--scroll-y', this.vertical.toFixed(2) + 'px')
+    this.dirty = true
+    return true
   }
 }

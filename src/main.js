@@ -31,12 +31,23 @@ const notice = get('notice')
 const narration = get('narration')
 const fullscreen = get('fullscreen')
 const recording = get('recording')
+const editorStage = document.querySelector('.editor-stage')
+const desk = document.querySelector('.desk')
+const roomLight = document.querySelector('.room-light')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const editor = new CodeEditor(get('code'), get('line-status'))
 const keyboard = new VirtualKeyboard(get('keyboard'))
-const camera = new Camera(document.querySelector('.editor-stage'))
+const camera = new Camera(editorStage, desk, get('filename'))
 const hearts = new Hearts(get('hearts'))
-const playback = new Playback(() => showNotice('Audio unavailable. Continuing in silence.'))
+const playback = new Playback((state, message) => {
+  if (state === 'error') showNotice(message, 8500, 'error')
+  else if (state === 'loaded' && localAudio && !started) showNotice('Audio loaded. Run the film to start playback.')
+  else if (state === 'playing') {
+    notice.textContent = ''
+    noticeUntil = 0
+    requestRender()
+  }
+})
 const shot = {}
 const viewport = { width: 0, height: 0 }
 
@@ -44,6 +55,7 @@ let film
 let questionLetters
 let replyLetters = []
 let localAudio = null
+let requestedAudioMode = 'full'
 let started = false
 let answer = null
 let answerAt = 0
@@ -67,9 +79,10 @@ function requestRender() {
   if (!frameId) frameId = requestAnimationFrame(render)
 }
 
-function showNotice(message) {
+function showNotice(message, duration = 4500, level = 'info') {
+  notice.dataset.level = level
   notice.textContent = message
-  noticeUntil = performance.now() + 4500
+  noticeUntil = performance.now() + duration
   requestRender()
 }
 
@@ -123,9 +136,9 @@ function clearAnswer() {
 function measure() {
   viewport.width = experience.clientWidth
   viewport.height = experience.clientHeight
-  camera.resize()
   hearts.resize(viewport.width, viewport.height)
   resized = true
+  reset = true
   requestRender()
 }
 
@@ -133,8 +146,8 @@ function applyFilm(nextFilm) {
   film = nextFilm
   const { audio, duration } = film.timeline
   const audioPath = audio.file || (__HAS_LOCAL_SOUNDTRACK__ ? 'audio/fallingforyou.mp3' : null)
-  const source = localAudio ?? (audioPath ? new URL(import.meta.env.BASE_URL + audioPath, document.baseURI).href : null)
-  playback.configure(audio, duration, source)
+  const source = localAudio?.source ?? (audioPath ? new URL(import.meta.env.BASE_URL + audioPath, document.baseURI).href : null)
+  playback.configure({ ...audio, mode: localAudio?.mode ?? audio.mode }, duration, source)
   editor.load(film.lines)
   hearts.load(film.timeline)
   questionLetters = characters(film.content.question)
@@ -160,6 +173,7 @@ function start() {
 }
 
 function restart() {
+  playback.pause()
   clearAnswer()
   playback.seek(0)
   reset = true
@@ -190,7 +204,7 @@ function typeQuestion(time, now) {
   const fraction = clamp((time - finale.questionStart) / finale.questionDuration)
   const visibleQuestion = questionLetters.slice(0, Math.floor(fraction * questionLetters.length)).join('')
   if (question.textContent !== visibleQuestion) question.textContent = visibleQuestion
-  questionCursor.hidden = answer !== null || fraction >= 1
+  questionCursor.hidden = answer !== null
   const prompted = time >= finale.choicesAt
   if (prompted && choices.hidden && !answer) narration.textContent = film.content.question
   choices.hidden = !prompted || answer !== null
@@ -227,10 +241,12 @@ function announceLine({ line, length }) {
 
 function render(now) {
   frameId = 0
+  const framing = editor.readFrame(resized)
+  resized = false
   const time = playback.now(now)
   const delta = Math.max(0, now - previousFrame)
   previousFrame = now
-  const blend = 1 - Math.exp(-delta / 115)
+  const blend = 1 - Math.exp(-delta / 220)
   const reduced = reducedMotion.matches
   const intro = started ? 1 - smooth((time - 0.25) / 3.05) : 1
   experience.style.setProperty('--launch', intro.toFixed(3))
@@ -239,16 +255,20 @@ function render(now) {
   experience.toggleAttribute('data-reduced', reduced)
 
   const typing = sampleTyping(film.lines, time)
-  editor.draw(typing, reduced ? 1 : blend, reset, resized)
-  camera.draw(sampleShot(film.timeline.shots, time, shot), editor.track, blend, reset, viewport, reduced)
+  const editorChanged = editor.draw(typing)
+  sampleShot(film.timeline.shots, time, shot)
+  if (!reset || !editorChanged) {
+    camera.draw(shot, framing, reduced ? 1 : blend, reset, viewport, reduced)
+    reset = false
+  }
   keyboard.draw(film.events, time)
   const answerAge = answer ? Math.max(0, (now - answerAt) / 1000) : 0
-  const warmth = answer === 'yes' ? smooth(answerAge / 1.8) * 0.23 : answer === 'no' ? -smooth(answerAge / 2.5) * 0.23 : 0
-  experience.style.setProperty('--visual', shot.scene.toFixed(3))
-  experience.style.setProperty('--keyboard-light', shot.keys.toFixed(3))
-  experience.style.setProperty('--light', clamp(shot.light + warmth).toFixed(3))
-  experience.style.setProperty('--fringe', reduced ? 0 : shot.fringe.toFixed(3))
-  experience.style.setProperty('--terminal', shot.terminal.toFixed(3))
+  const warmth = answer === 'yes' ? smooth(answerAge / 1.8) * 0.12 : answer === 'no' ? -smooth(answerAge / 2.5) * 0.13 : 0
+  editorStage.style.opacity = (shot.scene * (reduced ? 1 - shot.terminal : 1)).toFixed(3)
+  desk.style.opacity = shot.keys.toFixed(3)
+  roomLight.style.opacity = (clamp(shot.light + warmth) * 0.65).toFixed(3)
+  editor.sheet.style.setProperty('--fringe', reduced ? 0 : shot.fringe.toFixed(1))
+  terminal.style.opacity = shot.terminal.toFixed(3)
 
   if (time >= film.timeline.duration && finishedAt === null) finishedAt = now
   if (time < film.timeline.duration) finishedAt = null
@@ -261,10 +281,7 @@ function render(now) {
     notice.textContent = ''
     noticeUntil = 0
   }
-  reset = false
-  resized = false
-
-  if (playback.playing || (finishedAt !== null && tail < 18) ||
+  if (editorChanged || playback.playing || (finishedAt !== null && tail < 18) ||
       (answer && answerAge < (reduced ? 5 : 9)) || now < controlsUntil || now < noticeUntil) requestRender()
 }
 
@@ -318,8 +335,13 @@ recording.addEventListener('click', () => {
   setRecording(true)
 })
 
-for (const [button, input] of [['load-audio', 'audio-file'], ['load-cues', 'cue-file']]) {
+for (const [button, input, mode] of [
+  ['load-audio', 'audio-file', 'full'],
+  ['load-excerpt', 'audio-file', 'excerpt'],
+  ['load-cues', 'cue-file'],
+]) {
   get(button).addEventListener('click', () => {
+    if (mode) requestedAudioMode = mode
     get(input).click()
     settings.open = false
     playback.pause()
@@ -330,11 +352,11 @@ get('audio-file').addEventListener('change', (event) => {
   const file = event.target.files[0]
   if (!file) return
   const oldSource = localAudio
-  localAudio = URL.createObjectURL(file)
+  localAudio = { source: URL.createObjectURL(file), mode: requestedAudioMode }
   applyFilm(film)
-  if (oldSource) URL.revokeObjectURL(oldSource)
+  if (oldSource) URL.revokeObjectURL(oldSource.source)
   event.target.value = ''
-  showNotice('Audio ready. Run the film to play it.')
+  showNotice('Checking audio duration and format…')
   launch.focus()
 })
 get('cue-file').addEventListener('change', async (event) => {
@@ -382,6 +404,11 @@ reducedMotion.addEventListener('change', () => {
   requestRender()
 })
 new ResizeObserver(measure).observe(experience)
+document.fonts.ready.then(() => {
+  resized = true
+  reset = true
+  requestRender()
+})
 
 // Generate one small, repeatable texture and animate its position in CSS.
 const texture = document.createElement('canvas')

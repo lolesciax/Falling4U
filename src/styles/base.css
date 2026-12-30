@@ -35,11 +35,6 @@ button {
 #experience {
   --dark: #050506;
   --pink: #db91a9;
-  --light: 0;
-  --visual: 0;
-  --keyboard-light: 0;
-  --fringe: 0;
-  --terminal: 0;
   position: relative;
   isolation: isolate;
   block-size: 100vh;
@@ -95,16 +90,16 @@ button {
 .terminal {
   position: absolute;
   z-index: 4;
-  top: 50%;
+  top: 48%;
   left: 50%;
   width: min(calc(100% - max(48px, env(safe-area-inset-left) + env(safe-area-inset-right))), 44rem);
   transform: translate(-50%, -50%);
   font-size: clamp(15px, 3.75vw, 23px);
   line-height: 1.6;
-  opacity: var(--terminal);
+  opacity: 0;
 }
 .terminal:focus { outline: none; }
-.terminal .command { color: #c0aebc; font-size: 0.73em; }
+.terminal .command { color: #ada9ad; font-size: 0.73em; }
 .question { color: #f7ebf2; margin: 0.70em 0 0; min-height: 1.6em; overflow-wrap: anywhere; }
 .terminal .prompt { margin-inline-end: 0.22em; }
 .choices, .reply {
@@ -118,21 +113,20 @@ button {
 .choices button, .replay {
   min-height: 44px;
   padding: 0.45em 0.9em;
-  border: 1px solid #6a4a5c;
-  border-radius: 3px;
-  color: #ebcbd9;
+  border: 1px solid #666064;
+  border-radius: 2px;
+  color: #f4edf0;
   font-size: 0.64em;
-  background: #1b111a;
+  background: #101012;
   transition: background 200ms, border-color 200ms;
 }
-.choices button:hover, .replay:hover { background: #352133; border-color: #b9819c; }
-.choices kbd { margin-right: 0.45em; color: #b5849d; font: inherit; }
+.choices button:hover, .replay:hover { background: #232124; border-color: #a88590; }
+.choices kbd { margin-right: 0.45em; color: #d79cab; font: inherit; }
 .reply { margin-bottom: 0; color: #eabfd1; font-size: 0.84em; }
 .replay {
   position: absolute;
   top: calc(100% + 6.1em);
   left: 0;
-  background: #100d14;
 }
 
 .transport {
@@ -213,9 +207,10 @@ button {
   font-size: 12px;
   padding: 8px 10px;
 }
-.notice:empty, [data-recording] .notice { display: none; }
+.notice:empty, [data-recording] .notice:not([data-level="error"]) { display: none; }
 
 @media (max-width: 440px) {
+  .question { min-height: 3.2em; }
   .transport { width: calc(100% - 28px); }
   .transport button, .transport summary { width: 34px; }
   .settings-menu button { width: 100%; }

@@ -1,90 +1,145 @@
 import { clamp } from './timeline.js'
 
-// With audio, buffering holds the frame. After the segment ends, the silent clock
-// continues from the last media frame so the film and its prompt can finish.
+// A selected file can have container padding at the excerpt boundary.
+const durationTolerance = 0.05
+
 export class Playback {
-  #element = new Audio()
-  #source = null
+  #element = null
   #attempt = 0
-  #mode = 'silent'
+  #clock = 'silent'
   #anchor = 0
-  #playRequestedAt = 0
-  #until = 0
+  #requestedAt = 0
+  #validated = false
+  #loaded = false
+  #verified = false
+  #muted = false
   time = 0
   playing = false
 
-  constructor(onError) {
-    this.onError = onError
-    this.#element.preload = 'metadata'
-    this.#element.addEventListener('error', () => {
-      if (this.#source) this.#fallBack(true)
-    })
+  constructor(onStatus) {
+    this.onStatus = onStatus
   }
 
-  get ready() { return Boolean(this.#source) }
-  get muted() { return this.#element.muted }
-  set muted(value) { this.#element.muted = value }
+  get ready() { return this.#verified }
+  get muted() { return this.#muted }
+  set muted(value) {
+    this.#muted = value
+    if (this.#element) this.#element.muted = value
+  }
 
-  configure(audio, duration, source) {
-    this.pause()
-    this.options = audio
+  configure(options, duration, source) {
+    this.playing = false
+    this.#release()
+    this.time = 0
+    this.options = options
     this.limit = duration
-    this.#until = Math.min(audio.duration, duration)
-    if (source !== this.#source) {
-      this.#source = source
-      if (source) this.#element.src = source
-      else this.#element.removeAttribute('src')
-      this.#element.load()
+    this.offset = options.mode === 'excerpt' ? 0 : options.offset
+    this.segmentEnd = Math.min(options.duration, duration)
+    if (!source) return
+
+    const element = new Audio()
+    this.#element = element
+    element.preload = 'auto'
+    element.muted = this.#muted
+    element.addEventListener('loadedmetadata', () => {
+      if (element === this.#element && this.#validate(element.duration)) {
+        this.#position(element, this.time)
+        this.#updateGain(element)
+      }
+    })
+    const confirmBuffer = () => {
+      if (element !== this.#element || this.#loaded || !this.#validated || element.seeking ||
+          element.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return
+      this.#loaded = true
+      this.onStatus('loaded')
     }
-    this.seek(0)
+    element.addEventListener('canplay', confirmBuffer)
+    element.addEventListener('seeked', confirmBuffer)
+    element.addEventListener('error', () => {
+      if (element === this.#element) this.#reject('Could not decode this audio file. Try another copy or format.')
+    })
+    element.src = source
   }
 
-  #fallBack(failed = false) {
+  #validate(length) {
+    if (!Number.isFinite(length) || this.offset >= length) {
+      const hint = this.options.mode === 'full' ? 'Choose a smaller offset or open the file as a trimmed excerpt.' : 'Choose a readable audio excerpt.'
+      this.#reject('The audio start is outside the file. ' + hint)
+      return false
+    }
+    if (this.offset + this.options.duration > length + durationTolerance) {
+      const available = (length - this.offset).toFixed(2)
+      const hint = this.options.mode === 'full' ? ' Open a pre-trimmed file as a trimmed excerpt.' : ' Choose a longer excerpt or shorten the segment in your cue sheet.'
+      this.#reject('The selected segment needs ' + this.options.duration + 's. Only ' + available + 's are available after the start.' + hint)
+      return false
+    }
+    this.#validated = true
+    return true
+  }
+
+  #park() {
     this.#attempt++
-    this.#element.pause()
-    this.#mode = 'silent'
+    this.#element?.pause()
+    this.#clock = 'silent'
     this.#anchor = performance.now() - this.time * 1000
-    if (failed) {
-      this.#source = null
-      this.#element.removeAttribute('src')
-      this.#element.load()
-      this.onError()
+  }
+
+  #release() {
+    this.#park()
+    const old = this.#element
+    this.#element = null
+    this.#validated = this.#loaded = this.#verified = false
+    if (old) {
+      old.removeAttribute('src')
+      old.load()
     }
   }
 
-  #playMedia() {
+  #reject(message) {
+    this.#release()
+    this.onStatus('error', message)
+  }
+
+  #position(element, time) {
+    const target = this.offset + time
+    if (Math.abs(element.currentTime - target) > 0.001) element.currentTime = target
+  }
+
+  #playMedia(element) {
     const attempt = ++this.#attempt
-    this.#mode = 'loading'
-    this.#playRequestedAt = performance.now()
-    this.#element.play().then(() => {
-      if (attempt === this.#attempt) this.#mode = 'audio'
+    this.#clock = 'starting'
+    this.#requestedAt = performance.now()
+    element.play().then(() => {
+      if (attempt !== this.#attempt) return
+      if (!this.#validated && !this.#validate(element.duration)) return
+      this.#clock = 'media'
+      if (!this.#verified) {
+        this.#verified = true
+        this.onStatus('playing')
+      }
     }, () => {
-      if (attempt === this.#attempt) this.#fallBack(true)
+      if (attempt === this.#attempt) this.#reject('Audio could not start in this browser. The film can continue silently.')
     })
   }
 
-  #updateGain() {
+  #updateGain(element) {
     const { fadeIn, fadeOut } = this.options
     const attack = fadeIn ? clamp(this.time / fadeIn) : 1
-    const release = fadeOut ? clamp((this.#until - this.time) / fadeOut) : 1
+    const release = fadeOut ? clamp((this.segmentEnd - this.time) / fadeOut) : 1
     const gain = Math.min(attack, release)
-    if (this.#element.volume !== gain) this.#element.volume = gain
+    if (element.volume !== gain) element.volume = gain
   }
 
   seek(time) {
     this.time = clamp(time, 0, this.limit)
     this.#anchor = performance.now() - this.time * 1000
-    if (this.#source && this.time < this.#until) {
-      this.#updateGain()
-      const mediaTime = this.options.offset + this.time
-      if (Number.isFinite(this.#element.duration) && mediaTime >= this.#element.duration) {
-        this.#fallBack(mediaTime === this.options.offset)
-      } else {
-        if (Math.abs(this.#element.currentTime - mediaTime) > 0.01) this.#element.currentTime = mediaTime
-        if (this.playing && this.#mode === 'silent') this.#playMedia()
-      }
-    } else if (this.#mode !== 'silent') {
-      this.#fallBack()
+    const element = this.#element
+    if (element && this.time < this.segmentEnd) {
+      this.#position(element, this.time)
+      this.#updateGain(element)
+      if (this.playing && this.#clock === 'silent') this.#playMedia(element)
+    } else if (this.#clock !== 'silent') {
+      this.#park()
     }
   }
 
@@ -98,23 +153,24 @@ export class Playback {
     if (!this.playing) return
     this.now()
     this.playing = false
-    this.#fallBack()
+    this.#park()
   }
 
   now(timestamp = performance.now()) {
     if (!this.playing) return this.time
-    if (this.#mode === 'audio') {
-      this.time = clamp(this.#element.currentTime - this.options.offset, 0, this.#until)
-      this.#updateGain()
-      if (this.#element.ended || this.time >= this.#until) this.#fallBack()
-    } else if (this.#mode === 'silent') {
+    const element = this.#element
+    if (this.#clock === 'media' && !element.seeking) {
+      this.time = clamp(element.currentTime - this.offset, 0, this.segmentEnd)
+      this.#updateGain(element)
+      if (element.ended || this.time >= this.segmentEnd) this.#park()
+    } else if (this.#clock === 'silent') {
       this.time = clamp((timestamp - this.#anchor) / 1000, 0, this.limit)
-    } else if (timestamp - this.#playRequestedAt > 3500) {
-      this.#fallBack(true)
+    } else if (this.#clock === 'starting' && timestamp - this.#requestedAt > 6000) {
+      this.#reject('Audio took too long to start. The film can continue silently.')
     }
     if (this.time >= this.limit) {
       this.playing = false
-      this.#fallBack()
+      this.#park()
     }
     return this.time
   }
