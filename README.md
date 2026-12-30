@@ -24,7 +24,7 @@ The film respects the system’s reduced-motion setting. Completed statements an
 
 Open **Playback options → Open local audio** to choose a file from your device. Run the film again after the file loads. The file stays in the browser for that session. To use a fixed local soundtrack, place your authorized copy at `public/audio/fallingforyou.mp3` and restart Vite or rebuild. You can name a different file using `timeline.audio.file`, with a path relative to `public/` such as `audio/my-track.ogg`. Files inside `public/audio/` are ignored by Git and copied into a production build.
 
-Set `audio.offset` to the start time in the recording and `audio.duration` to the length of the segment in seconds. Visual cues are timed from the start of that segment. For example, an offset of 12 and a cue at 5 places the cue at 17 seconds in the source. Playback of a shorter segment hands back to the silent clock so the finale can still finish. The demo timings are independent of any recording.
+The default cues are timed to 0:36.63–1:24.63 of the supplied recording. The heart reveal lands at 1:08.14 as the bass comes in, and the terminal transition starts at 1:19.43. If you use a different recording or section, set `audio.offset` to the start time and retime the cues for that recording. `audio.duration` sets the length of the excerpt. Visual cues are measured from the start of that excerpt, so an offset of 12 and a cue at 5 puts the cue at 17 seconds in the file. `audio.fadeIn` and `audio.fadeOut` control the volume ramps in seconds. Playback of a shorter segment hands back to the silent clock so the finale can still finish.
 
 ## Set the words and timings
 
@@ -47,7 +47,7 @@ Edit `src/data/content.json` to personalize the terminal or the typing script, a
 
 Each cue types one display line. Supply indentation as leading spaces. The `emphasis` array is optional and identifies tokens to light up. For text you provide, use a quoted string or a comment in `text` to give it that token’s color. All cue text is rendered as text. Cues must be chronological with no overlap and must finish before `finale.start`. Omit any top-level field to use the demo’s value.
 
-`timeline.shots` holds the camera and lighting keyframes. Fields include `at`, `zoom`, `x` and `y` (fractions of the viewport), `tilt` (degrees), and the 0–1 values `scene`, `keys`, `light`, `hearts`, `fringe`, and `terminal`. Supply complete frames in time order, beginning at zero. `timeline.finale` determines when the terminal appears, when the question types, and when the choices unlock. Changing the overall `timeline.duration` may require retiming both `shots` and `finale`.
+`timeline.shots` holds the camera and lighting keyframes. Fields include `at`, `zoom`, `x` and `y` (fractions of the viewport), `tilt` (degrees), and the 0–1 values `scene`, `keys`, `light`, `hearts`, `fringe`, and `terminal`. Supply complete frames in time order, beginning at zero. `timeline.heartBursts` adds a group of hearts at a specific moment using `at` and `count`. `timeline.finale` determines when the terminal appears, when the question types, and when the choices unlock. Changing the overall `timeline.duration` may require retiming these cues.
 
 ## Architecture
 

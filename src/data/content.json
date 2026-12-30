@@ -7,77 +7,77 @@
   "no": "Of course. I’m glad you were here.",
   "cues": [
     {
-      "at": 4.65,
-      "duration": 2.2,
+      "at": 4.61,
+      "duration": 2.02,
       "text": "import { quiet } from './midnight.js';"
     },
     {
-      "at": 7.05,
-      "duration": 1.38,
+      "at": 7.29,
+      "duration": 1.63,
       "text": "await quiet();"
     },
     {
-      "at": 9.25,
-      "duration": 2.08,
+      "at": 9.39,
+      "duration": 2.35,
       "text": "let courage = 0;"
     },
     {
       "at": 12,
-      "duration": 2.85,
+      "duration": 2.57,
       "text": "const drafts = ['hello', 'are you up?'];"
     },
     {
-      "at": 15.2,
-      "duration": 2.3,
+      "at": 15.18,
+      "duration": 2.21,
       "text": "drafts.length = 0;"
     },
     {
-      "at": 18.3,
-      "duration": 2.74,
+      "at": 18.58,
+      "duration": 3.04,
       "text": "const feeling = { spoken: false };",
       "emphasis": [
         "false"
       ]
     },
     {
-      "at": 21.38,
-      "duration": 2.86,
+      "at": 21.76,
+      "duration": 2.69,
       "text": "const sayIt = async (you) => {"
     },
     {
-      "at": 24.6,
-      "duration": 1.95,
+      "at": 24.59,
+      "duration": 1.98,
       "text": "  await breathe();"
     },
     {
-      "at": 26.85,
-      "duration": 2.51,
+      "at": 27.03,
+      "duration": 2.63,
       "text": "  if (you.stay) {",
       "emphasis": [
         "stay"
       ]
     },
     {
-      "at": 31.35,
-      "duration": 3.35,
+      "at": 31.42,
+      "duration": 3.44,
       "text": "    return 'the room feels warmer';",
       "emphasis": [
         "warmer"
       ]
     },
     {
-      "at": 35.05,
-      "duration": 0.45,
+      "at": 35.11,
+      "duration": 0.38,
       "text": "  }"
     },
     {
-      "at": 35.82,
-      "duration": 0.4,
+      "at": 35.74,
+      "duration": 0.72,
       "text": "};"
     },
     {
-      "at": 37.45,
-      "duration": 3.08,
+      "at": 37.1,
+      "duration": 3.41,
       "text": "console.log(await sayIt(you));",
       "emphasis": [
         "sayIt"

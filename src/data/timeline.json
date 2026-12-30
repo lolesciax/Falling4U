@@ -2,15 +2,20 @@
   "duration": 48,
   "audio": {
     "file": null,
-    "offset": 0,
-    "duration": 48
+    "offset": 36.63,
+    "duration": 48,
+    "fadeIn": 0.2,
+    "fadeOut": 1.9
   },
   "finale": {
-    "start": 42,
-    "questionStart": 43.8,
-    "questionDuration": 3,
-    "choicesAt": 47.2
+    "start": 42.8,
+    "questionStart": 44.21,
+    "questionDuration": 2.82,
+    "choicesAt": 47.04
   },
+  "heartBursts": [
+    { "at": 31.51, "count": 5 }
+  ],
   "shots": [
     {
       "at": 0,
@@ -26,7 +31,7 @@
       "terminal": 0
     },
     {
-      "at": 3.2,
+      "at": 3.27,
       "zoom": 0.91,
       "x": -0.02,
       "y": 0,
@@ -39,7 +44,7 @@
       "terminal": 0
     },
     {
-      "at": 5.6,
+      "at": 6.1,
       "zoom": 0.99,
       "x": 0,
       "y": 0,
@@ -52,7 +57,7 @@
       "terminal": 0
     },
     {
-      "at": 9.2,
+      "at": 8.92,
       "zoom": 1.12,
       "x": -0.019,
       "y": 0.01,
@@ -65,7 +70,7 @@
       "terminal": 0
     },
     {
-      "at": 14.2,
+      "at": 14.57,
       "zoom": 1.31,
       "x": -0.038,
       "y": 0.034,
@@ -91,7 +96,7 @@
       "terminal": 0
     },
     {
-      "at": 23,
+      "at": 23.39,
       "zoom": 1.06,
       "x": 0.012,
       "y": -0.004,
@@ -104,7 +109,7 @@
       "terminal": 0
     },
     {
-      "at": 28.5,
+      "at": 28.66,
       "zoom": 1.24,
       "x": -0.029,
       "y": 0.011,
@@ -117,7 +122,20 @@
       "terminal": 0
     },
     {
-      "at": 33.1,
+      "at": 31.42,
+      "zoom": 1.17,
+      "x": -0.019,
+      "y": 0.014,
+      "tilt": 0.4,
+      "scene": 1,
+      "keys": 0.88,
+      "light": 0.46,
+      "hearts": 0.17,
+      "fringe": 0.35,
+      "terminal": 0
+    },
+    {
+      "at": 32.92,
       "zoom": 1.33,
       "x": -0.048,
       "y": 0.012,
@@ -130,7 +148,7 @@
       "terminal": 0
     },
     {
-      "at": 38.1,
+      "at": 37.15,
       "zoom": 1.03,
       "x": 0.016,
       "y": -0.01,
@@ -143,7 +161,7 @@
       "terminal": 0
     },
     {
-      "at": 42,
+      "at": 42.8,
       "zoom": 0.94,
       "x": 0,
       "y": -0.008,
@@ -156,7 +174,7 @@
       "terminal": 0
     },
     {
-      "at": 44.5,
+      "at": 44.21,
       "zoom": 0.91,
       "x": 0,
       "y": -0.012,

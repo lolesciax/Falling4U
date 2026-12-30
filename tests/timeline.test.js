@@ -45,8 +45,19 @@ test('camera interpolation hits the cues and is reversible when seeking', () => 
   const frame = {}
   const atStart = sampleShot(timeline.shots, 0, frame)
   assert.equal(atStart.scene, 0)
-  const mid = sampleShot(timeline.shots, 11.7, frame)
+  const midpoint = (timeline.shots[3].at + timeline.shots[4].at) / 2
+  const mid = sampleShot(timeline.shots, midpoint, frame)
   assert.equal(mid.zoom, 1.215)
   assert.equal(sampleShot(timeline.shots, 48, frame).terminal, 1)
-  assert.equal(sampleShot(timeline.shots, 11.7, frame).zoom, 1.215)
+  assert.equal(sampleShot(timeline.shots, midpoint, frame).zoom, 1.215)
+})
+
+test('the soundtrack segment and bass reveal stay aligned', () => {
+  const film = createFilm(timeline, content)
+  const [climax] = film.timeline.heartBursts
+  assert.equal(film.timeline.audio.offset, 36.63)
+  assert.equal(film.timeline.audio.offset + film.timeline.audio.duration, 84.63)
+  assert.equal(film.timeline.audio.offset + climax.at, 68.14)
+  assert.match(film.lines[sampleTyping(film.lines, climax.at).line].text, /the room feels warmer/)
+  assert.throws(() => createFilm(timeline, content, { timeline: { heartBursts: [{ at: 49, count: 5 }] } }), /heart burst/)
 })

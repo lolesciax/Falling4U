@@ -1,4 +1,4 @@
-import { clamp, random, sampleShot } from './timeline.js'
+import { clamp, nextIndex, random, sampleShot } from './timeline.js'
 
 export class Hearts {
   constructor(canvas) {
@@ -15,6 +15,10 @@ export class Hearts {
       sampleShot(timeline.shots, Math.min(time, timeline.duration), shot)
       if (next() < shot.hearts * 0.64) this.dust.push(this.#make(time, next))
     }
+    for (const { at, count } of timeline.heartBursts ?? []) {
+      for (let index = 0; index < count; index++) this.dust.push(this.#make(at + index * 0.08, next, true))
+    }
+    this.dust.sort((a, b) => a.at - b.at)
     this.burst = Array.from({ length: 15 }, (_, index) => this.#make(index * 0.075, next, true))
   }
 
@@ -47,9 +51,9 @@ export class Hearts {
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
     ctx.clearRect(0, 0, this.width, this.height)
     if (reduced) return
-    for (const particle of this.dust) {
-      if (particle.at > time) break
-      this.#paint(particle, time - particle.at)
+    const first = nextIndex(this.dust, time - 7.5)
+    for (let index = first; index < this.dust.length && this.dust[index].at <= time; index++) {
+      this.#paint(this.dust[index], time - this.dust[index].at)
     }
     if (answerTime >= 0) for (const particle of this.burst) this.#paint(particle, answerTime - particle.at)
   }

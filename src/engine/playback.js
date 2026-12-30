@@ -63,10 +63,19 @@ export class Playback {
     })
   }
 
+  #updateGain() {
+    const { fadeIn, fadeOut } = this.options
+    const attack = fadeIn ? clamp(this.time / fadeIn) : 1
+    const release = fadeOut ? clamp((this.#until - this.time) / fadeOut) : 1
+    const gain = Math.min(attack, release)
+    if (this.#element.volume !== gain) this.#element.volume = gain
+  }
+
   seek(time) {
     this.time = clamp(time, 0, this.limit)
     this.#anchor = performance.now() - this.time * 1000
     if (this.#source && this.time < this.#until) {
+      this.#updateGain()
       const mediaTime = this.options.offset + this.time
       if (Number.isFinite(this.#element.duration) && mediaTime >= this.#element.duration) {
         this.#fallBack(mediaTime === this.options.offset)
@@ -96,6 +105,7 @@ export class Playback {
     if (!this.playing) return this.time
     if (this.#mode === 'audio') {
       this.time = clamp(this.#element.currentTime - this.options.offset, 0, this.#until)
+      this.#updateGain()
       if (this.#element.ended || this.time >= this.#until) this.#fallBack()
     } else if (this.#mode === 'silent') {
       this.time = clamp((timestamp - this.#anchor) / 1000, 0, this.limit)

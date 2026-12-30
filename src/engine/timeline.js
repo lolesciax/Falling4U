@@ -43,10 +43,13 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
   }
   const content = { ...defaultContent, ...overrides.content }
   if (Object.hasOwn(overrides, 'cues')) content.cues = overrides.cues
-  const { duration, audio, finale, shots } = timeline
+  const { duration, audio, finale, shots, heartBursts = [] } = timeline
   const finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max
   if (!finite(duration, 4, 3600) || !finite(audio.offset, 0, 86400) || !finite(audio.duration, 0.1, 3600)) {
     throw new Error('Check the film duration and audio offset or duration.')
+  }
+  if (![audio.fadeIn, audio.fadeOut].every((fade) => fade === undefined || finite(fade, 0, 30))) {
+    throw new Error('Audio fades must be between 0 and 30 seconds.')
   }
   if (audio.file !== null && (typeof audio.file !== 'string' || !/^audio\/[\w./ -]+$/.test(audio.file) || audio.file.includes('..'))) {
     throw new Error('Use a file path inside public/audio or open audio from your device.')
@@ -61,6 +64,10 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
         (index > 0 && shot.at <= shots[index - 1].at) ||
         shotFields.some((key) => !finite(shot[key], ...(shotRanges[key] ?? [0, 1]))))) {
     throw new Error('Camera shots must start at zero and contain ordered, complete keyframes.')
+  }
+  if (!Array.isArray(heartBursts) || heartBursts.length > 60 ||
+      heartBursts.some((cue) => !cue || !finite(cue.at, 0, duration) || !Number.isInteger(cue.count) || !finite(cue.count, 1, 16))) {
+    throw new Error('Each heart burst needs a time in the film and between 1 and 16 hearts.')
   }
   for (const key of ['filename', 'command', 'instruction', 'question', 'yes', 'no']) {
     if (typeof content[key] !== 'string' || !content[key].trim() || content[key].length > 240) {
