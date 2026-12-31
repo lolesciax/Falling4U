@@ -13,7 +13,7 @@ function classify(token, nextText) {
   return 'punctuation'
 }
 
-function spans(text, emphasis = []) {
+function tokenize(text, emphasis = []) {
   const pieces = []
   let end = 0
   for (const match of text.matchAll(tokenPattern)) {
@@ -29,9 +29,14 @@ function spans(text, emphasis = []) {
     end = next
   }
   if (end < text.length) pieces.push({ text: text.slice(end), start: end })
+  return pieces
+}
+
+function makeSpans(pieces) {
   return pieces.map((piece) => {
     const node = document.createElement('span')
     if (piece.className) node.className = piece.className
+    if (piece.word !== undefined) node.dataset.lyricWord = piece.word
     return { ...piece, node }
   })
 }
@@ -52,8 +57,10 @@ export class CodeEditor {
     this.length = -1
     this.dirty = true
     this.frame = null
+    this.highlight = null
+    this.word = -1
     this.status.textContent = 'Ln 01'
-    this.rows = lines.map((line, index) => {
+    this.rows = (lines.length ? lines : [{ text: '' }]).map((line, index) => {
       const row = document.createElement('div')
       row.className = 'code-row'
       const length = characters(line.text).length
@@ -63,7 +70,7 @@ export class CodeEditor {
       number.textContent = String(index + 1).padStart(2, '0')
       const content = document.createElement('span')
       content.className = 'line-text'
-      const pieces = spans(line.text, line.emphasis)
+      const pieces = makeSpans(line.parts ?? tokenize(line.text, line.emphasis))
       content.append(...pieces.map((piece) => piece.node))
       row.append(number, content)
       return { row, content, pieces, length }
@@ -98,8 +105,14 @@ export class CodeEditor {
     return this.frame
   }
 
-  draw({ line, length }) {
+  draw({ line, length, word = -1 }) {
     const lineChanged = this.line !== line
+    if (lineChanged || this.word !== word) {
+      this.highlight?.classList.remove('emphasis')
+      this.highlight = word < 0 ? null : this.rows[line].pieces.find((part) => part.word === word)?.node
+      this.highlight?.classList.add('emphasis')
+      this.word = word
+    }
     if (!lineChanged && this.length === length) return false
     if (lineChanged) {
       for (let index = 0; index < this.rows.length; index++) {

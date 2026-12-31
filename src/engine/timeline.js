@@ -1,3 +1,5 @@
+import { lyricParts } from './lyrics.js'
+
 export const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value))
 export const mix = (from, to, progress) => from + (to - from) * progress
 export const smooth = (value) => {
@@ -9,6 +11,7 @@ const shotFields = ['zoom', 'x', 'y', 'tilt', 'scene', 'keys', 'light', 'hearts'
 const shotRanges = { zoom: [0.7, 2], x: [-0.2, 0.2], y: [-0.2, 0.2], tilt: [-8, 8] }
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 export const characters = (text) => Array.from(segmenter.segment(text), ({ segment }) => segment)
+const finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max
 
 export function random(seed) {
   let state = seed >>> 0
@@ -42,9 +45,12 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
     finale: { ...defaultTimeline.finale, ...updates?.finale },
   }
   const content = { ...defaultContent, ...overrides.content }
-  if (Object.hasOwn(overrides, 'cues')) content.cues = overrides.cues
+  if (Object.hasOwn(overrides, 'cues') || Object.hasOwn(overrides.content ?? {}, 'cues')) {
+    content.cues = overrides.cues ?? overrides.content?.cues
+    delete content.lyrics
+  }
+  if (Object.hasOwn(overrides, 'lyrics')) content.lyrics = overrides.lyrics
   const { duration, audio, finale, shots, heartBursts = [] } = timeline
-  const finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max
   if (!finite(duration, 4, 3600) || !finite(audio.offset, 0, 86400) || !finite(audio.duration, 0.1, 3600)) {
     throw new Error('Check the film duration and audio offset or duration.')
   }
@@ -77,11 +83,15 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
       throw new Error('Check the text for ' + key + '.')
     }
   }
+  const events = []
+  if (Object.hasOwn(content, 'lyrics')) {
+    const lines = compileLyrics(content.lyrics, Math.min(finale.start, audio.duration), events)
+    return { timeline, content, events, lines }
+  }
   if (!Array.isArray(content.cues) || !content.cues.length || content.cues.length > 180) {
     throw new Error('A cue sheet needs between 1 and 180 typing cues.')
   }
 
-  const events = []
   let previousEnd = 0
   const lines = content.cues.map((cue, index) => {
     if (!cue || typeof cue.text !== 'string' || cue.text.length > 300 ||
@@ -121,6 +131,51 @@ export function createFilm(defaultTimeline, defaultContent, overrides = {}) {
   return { timeline, content, events, lines }
 }
 
+function compileLyrics(phrases, limit, events) {
+  if (!Array.isArray(phrases) || phrases.length > 180) {
+    throw new Error('Supply up to 180 timed lyric phrases.')
+  }
+  let previousEnd = 0
+  return phrases.map((phrase, index) => {
+    const { words } = phrase ?? {}
+    if (!Array.isArray(words) || !words.length || words.length > 32) {
+      throw new Error('Supply the words for lyric phrase ' + (index + 1) + '.')
+    }
+    const priorPhraseEnd = previousEnd
+    for (const word of words) {
+      if (!word || typeof word.text !== 'string' || !/^\S{1,64}$/u.test(word.text) ||
+          !finite(word.start, previousEnd, limit) || !finite(word.end, word.start, limit) ||
+          word.start === word.end) {
+        throw new Error('Check the word text and excerpt-relative timings in lyric phrase ' + (index + 1) + '.')
+      }
+      previousEnd = word.end
+    }
+    const parts = lyricParts(phrase)
+    const at = Math.max(priorPhraseEnd, words[0].start - 0.13)
+    const typed = []
+    let length = 0
+    if (index) events.push({ at, key: 'Enter' })
+    let nextWord = 0
+    for (const part of parts) {
+      part.start = length
+      const letters = characters(part.text)
+      const word = words[part.word]
+      // Syntax occupies the gaps between vocals. Letter timings are
+      // interpolated within the measured word interval.
+      const start = word?.start ?? words[nextWord - 1]?.end ?? at
+      const end = word?.end ?? words[nextWord]?.start ?? start
+      if (word) nextWord++
+      for (const [column, key] of letters.entries()) {
+        const time = mix(start, end, column / letters.length)
+        length += key.length
+        typed.push({ at: time, length })
+        events.push({ at: time, key })
+      }
+    }
+    return { at, text: parts.map((part) => part.text).join(''), typed, parts, words, indentation: 0 }
+  })
+}
+
 export function sampleShot(shots, time, result) {
   const next = nextIndex(shots, time)
   const from = shots[next - 1]
@@ -133,7 +188,12 @@ export function sampleShot(shots, time, result) {
 export function sampleTyping(lines, time) {
   const line = nextIndex(lines, time) - 1
   if (line < 0) return { line, length: 0 }
-  const { typed, indentation } = lines[line]
+  const { typed, indentation, words } = lines[line]
   const next = nextIndex(typed, time)
-  return { line, length: next ? typed[next - 1].length : indentation }
+  const state = { line, length: next ? typed[next - 1].length : indentation }
+  if (words) {
+    const word = nextIndex(words, time, 'start') - 1
+    state.word = word >= 0 && time < words[word].end ? word : -1
+  }
+  return state
 }

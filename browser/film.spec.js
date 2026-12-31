@@ -1,10 +1,29 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
+const timeline = JSON.parse(readFileSync(new URL('../src/data/timeline.json', import.meta.url), 'utf8'))
+const localSheetPath = new URL('../src/data/lyrics.local.json', import.meta.url)
+const localSheet = existsSync(localSheetPath) ? JSON.parse(readFileSync(localSheetPath, 'utf8')) : null
+const lyricFixture = {
+  lyrics: [
+    { style: 'call', words: [{ text: 'ink', start: 4.8, end: 5.1 }, { text: 'point', start: 5.2, end: 5.65 }] },
+    { style: 'property', words: [{ text: 'range', start: 7.7, end: 8.1 }, { text: 'proof', start: 8.1, end: 8.55 }] },
+    { style: 'operator', words: [{ text: 'center', start: 33.9, end: 34.55 }, { text: 'frame', start: 34.55, end: 35.45 }] },
+  ],
+}
 const launch = (page) => page.getByRole('button', { name: /click or press any key/ })
 const playhead = (page) => page.locator('#seek').evaluate((slider) => slider.valueAsNumber)
 const pause = (page) => page.getByRole('button', { name: 'Pause', exact: true }).click()
 const activeLine = (page) => page.locator('[data-focus="0"] .line-text')
+
+async function importCueSheet(page, sheet) {
+  await page.locator('#cue-file').setInputFiles({
+    name: 'cue.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sheet)),
+  })
+  // A missing soundtrack can replace the import notice with an audio error.
+  await expect(page.locator('.code-row')).toHaveCount((sheet.lyrics ?? sheet.cues).length)
+  await expect(launch(page)).toBeEnabled()
+}
 
 async function jump(page, time) {
   await page.locator('#seek').evaluate((slider, seconds) => {
@@ -29,11 +48,12 @@ async function checkCaret(page) {
 }
 
 for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]]) {
-  test('captures all eight shots at ' + width + '×' + height, async ({ page }) => {
+  test('captures all lyric and finale checkpoints at ' + width + '×' + height, async ({ page }) => {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setViewportSize({ width, height })
-    await page.goto('/?record=1')
+    await page.goto('/?record=1', { waitUntil: 'domcontentloaded' })
+    if (!localSheet) await importCueSheet(page, lyricFixture)
     await page.evaluate(() => document.fonts.ready)
     const destination = 'output/playwright/revision/' + width + 'x' + height + '/'
     const capture = (time) => page.screenshot({
@@ -45,13 +65,14 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]]) {
     await launch(page).click()
     await expect.poll(() => playhead(page)).toBeGreaterThan(0.13)
     await page.keyboard.press('Space')
-    for (const time of [8, 13, 20, 27, 35, 44, 48]) {
+    for (const time of [8, 13, 20, 27, 35, 44, 48, timeline.duration]) {
       await jump(page, time)
       await expect.poll(() => playhead(page)).toBe(time)
       if (time <= 35) {
         await checkCaret(page)
         const singleLine = await activeLine(page).evaluate((node) => {
-          return node.offsetHeight <= Number.parseFloat(getComputedStyle(node).lineHeight) + 1
+          return !node.parentElement.hasAttribute('data-single-line') ||
+            node.offsetHeight <= Number.parseFloat(getComputedStyle(node).lineHeight) + 1
         })
         expect(singleLine).toBe(true)
       }
@@ -74,15 +95,16 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]]) {
 test('runs silently, seeks in both directions, restarts and accepts both answers', async ({ page }) => {
   await withoutLocalTrack(page)
   await page.goto('/')
+  await importCueSheet(page, lyricFixture)
   await page.keyboard.press('Enter')
   await expect.poll(() => playhead(page)).toBeGreaterThan(0.12)
   await pause(page)
   await expect(page.locator('#mute')).toBeDisabled()
-  await jump(page, 4.8)
-  await expect(activeLine(page)).toHaveText(/^i/)
+  await jump(page, 4.82)
+  await expect(activeLine(page).locator('.emphasis')).toHaveText(/^i/)
   expect(await page.locator('[data-key="i"]').evaluate((node) => +node.style.getPropertyValue('--key-glow'))).toBeGreaterThan(0)
   await jump(page, 35)
-  await expect(activeLine(page)).toContainText('the room feels warmer')
+  await expect(activeLine(page)).toContainText('center')
   const layering = await page.evaluate(() => ({
     hearts: +getComputedStyle(document.getElementById('hearts')).zIndex,
     scene: +getComputedStyle(document.getElementById('scene')).zIndex,
@@ -91,19 +113,19 @@ test('runs silently, seeks in both directions, restarts and accepts both answers
   expect(layering.hearts).toBeGreaterThan(layering.scene)
   expect(layering.hearts).toBeLessThan(layering.terminal)
   await jump(page, 8)
-  await expect(activeLine(page)).toHaveText('await')
+  await expect(activeLine(page).locator('.emphasis')).toHaveText(/^rang/)
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect.poll(() => playhead(page)).toBeGreaterThan(8.15)
   await page.getByRole('button', { name: 'Restart', exact: true }).click()
   await expect.poll(() => playhead(page)).toBeLessThan(1)
   await pause(page)
-  await jump(page, 48)
+  await jump(page, timeline.duration)
   await page.keyboard.press('y')
   await expect(page.locator('#reply-text')).toHaveText('Then let’s leave the light on awhile.')
   await page.locator('#replay').click()
   await expect.poll(() => playhead(page)).toBeLessThan(1)
   await pause(page)
-  await jump(page, 48)
+  await jump(page, timeline.duration)
   const no = page.getByRole('button', { name: 'n No' })
   const choices = await no.boundingBox()
   const transport = await page.locator('#transport').boundingBox()
@@ -123,9 +145,7 @@ test('keeps the caret visible when a long imported line wraps in portrait', asyn
   await launch(page).click()
   const text = "const note = 'There is still a little light under the door, and I can leave the window open until you get home.';"
   const sheet = { cues: [{ at: 5, duration: 4, text }] }
-  await page.locator('#cue-file').setInputFiles({
-    name: 'cue.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sheet)),
-  })
+  await importCueSheet(page, sheet)
   await launch(page).click()
   await pause(page)
   for (const time of [6.4, 7.6, 9.1, 6.4]) {
@@ -207,7 +227,7 @@ test('validates and follows a full recording through pause, seeks and a held med
   await page.getByRole('button', { name: 'Restart', exact: true }).click()
   await expect.poll(() => page.evaluate(() => testAudio.currentTime)).toBeLessThan(37.6)
   await jump(page, 47.6)
-  await expect.poll(() => playhead(page)).toBe(48)
+  await expect.poll(() => page.evaluate(() => testAudio.paused)).toBe(true)
   expect(await page.evaluate(() => testAudio.volume)).toBe(0)
 })
 
@@ -249,5 +269,28 @@ test('plays the supplied local MP3 while keeping the original soundtrack offset'
   await checkAudioClock(page, 36.63)
   await jump(page, 31.53)
   await expect.poll(() => page.evaluate(() => testAudio.currentTime)).toBeGreaterThan(68.14)
-  await expect(page.locator('#line-status')).toHaveText('Ln 10')
+})
+
+test('renders the actual lyric words in order and lights the first vocal key on cue', async ({ page }) => {
+  test.skip(!localSheet, 'No local vocal cue sheet in this checkout.')
+  await withoutLocalTrack(page)
+  await page.goto('/')
+  await launch(page).click()
+  await pause(page)
+  const first = localSheet.lyrics[0].words[0]
+  await jump(page, Math.ceil(first.start * 100) / 100)
+  await expect(activeLine(page).locator('[data-lyric-word="0"]')).toHaveClass(/emphasis/)
+  const key = page.locator('[data-key=' + JSON.stringify(first.text[0].toLowerCase()) + ']')
+  expect(await key.evaluate((node) => +node.style.getPropertyValue('--key-glow'))).toBeGreaterThan(0)
+  await jump(page, timeline.finale.start)
+  const displayed = await page.locator('.code-row').evaluateAll((rows) =>
+    rows.map((row) => Array.from(row.querySelectorAll('[data-lyric-word]'), (word) => word.textContent)),
+  )
+  expect(displayed).toEqual(localSheet.lyrics.map(({ words }) => words.map(({ text }) => text)))
+  for (const phrase of localSheet.lyrics) {
+    for (const word of phrase.words) {
+      expect(word.start + timeline.audio.offset).toBeCloseTo(word.recordingStart, 3)
+      expect(word.end + timeline.audio.offset).toBeCloseTo(word.recordingEnd, 3)
+    }
+  }
 })

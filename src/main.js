@@ -10,6 +10,7 @@ import { Hearts } from './engine/particles.js'
 import { CodeEditor } from './components/editor.js'
 import { VirtualKeyboard } from './components/keyboard.js'
 
+const localCueSheet = import.meta.glob('./data/lyrics.local.json', { eager: true, import: 'default' })['./data/lyrics.local.json']
 const get = (id) => document.getElementById(id)
 const experience = get('experience')
 const launch = get('launch')
@@ -169,6 +170,7 @@ function start() {
   started = true
   launch.disabled = true
   playback.play()
+  if (!film.lines.length) showNotice('Open a timed lyric cue sheet in Playback options.')
   showControls()
 }
 
@@ -234,7 +236,7 @@ function announceLine({ line, length }) {
   if (line < 0 || line === lastAnnounced) return
   const current = film.lines[line]
   if (length === current.text.length && current.text.trim()) {
-    narration.textContent = current.text.trim()
+    narration.textContent = current.words?.map(({ text }) => text).join(' ') ?? current.text.trim()
     lastAnnounced = line
   }
 }
@@ -248,7 +250,9 @@ function render(now) {
   previousFrame = now
   const blend = 1 - Math.exp(-delta / 220)
   const reduced = reducedMotion.matches
-  const intro = started ? 1 - smooth((time - 0.25) / 3.05) : 1
+  const introEnd = Math.min(3.3, film.lines[0]?.at ?? 3.3)
+  const introHold = Math.min(0.25, introEnd * 0.2)
+  const intro = !started ? 1 : introEnd ? 1 - smooth((time - introHold) / (introEnd - introHold)) : 0
   experience.style.setProperty('--launch', intro.toFixed(3))
   launch.hidden = intro === 0
   experience.dataset.state = !started ? 'intro' : time >= film.timeline.finale.start ? 'finale' : 'film'
@@ -424,5 +428,5 @@ textureContext.putImageData(noise, 0, 0)
 experience.style.setProperty('--grain-image', 'url("' + texture.toDataURL() + '")')
 
 setRecording(new URLSearchParams(location.search).get('record') === '1')
-applyFilm(createFilm(defaultTimeline, defaultContent))
+applyFilm(createFilm(defaultTimeline, defaultContent, localCueSheet))
 measure()

@@ -5,3 +5,4 @@ output/
 .DS_Store
 public/audio/*
 !public/audio/.gitkeep
+src/data/lyrics.local.json
